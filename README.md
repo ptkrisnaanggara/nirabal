@@ -1,6 +1,6 @@
 # nirabal
 
-**Saring data abal-abal sebelum masuk sistem.** nirabal menilai data pendaftaran yang tampak dummy atau spam, misalnya pengajuan KYC merchant, lalu menjelaskan alasannya.
+**Saring data abal-abal sebelum masuk sistem.** nirabal menilai data pendaftaran yang tampak dummy atau spam, misalnya pengajuan KYC merchant, lalu menjelaskan alasannya. Tersedia untuk Python, JavaScript/TypeScript, PHP, dan Go.
 
 [![CI](https://github.com/ptkrisnaanggara/nirabal/actions/workflows/ci.yml/badge.svg)](https://github.com/ptkrisnaanggara/nirabal/actions/workflows/ci.yml) ![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-2ea44f) ![Status alfa](https://img.shields.io/badge/status-alfa-orange)
 
@@ -18,13 +18,20 @@ Namanya gabungan *nir* (tanpa) dan *abal* (dari "abal-abal"). Saudaranya, [nirna
 
 ## Pasang
 
-Python 3.10+, tanpa dependensi, tanpa koneksi jaringan. Belum ada di PyPI:
+Tanpa dependensi dan tanpa koneksi jaringan. Belum ada di PyPI, npm, atau Packagist, jadi pasang dari repo ini:
 
-```console
-pip install git+https://github.com/ptkrisnaanggara/nirabal
-```
+| Bahasa | Butuh | Cara pasang |
+|---|---|---|
+| Python | 3.10+ | `pip install git+https://github.com/ptkrisnaanggara/nirabal` |
+| JavaScript/TypeScript | Node.js 20+ | unduh repo, lalu `npm install ./nirabal/js` |
+| PHP | 8.1+ | tambahkan repo ini sebagai [repositori VCS](https://getcomposer.org/doc/05-repositories.md#vcs) di Composer, lalu `composer require ptkrisnaanggara/nirabal:dev-main` |
+| Go | 1.21+ | `go get github.com/ptkrisnaanggara/nirabal/go@main` |
+
+**Semua bahasa harus memberi hasil yang sama:** CI menguji keempatnya dengan [kasus yang sama](spec/cases.json), dengan Python sebagai acuan. Bentuk modelnya juga sama, jadi model yang dilatih di Python bisa dipakai di bahasa lain. Perintah terminal hanya ada di Python.
 
 ## Pakai
+
+### Python
 
 ```python
 from nirabal import Scorer
@@ -37,6 +44,42 @@ penilai.learn(data, spam=True)  # keputusan reviewer
 penilai.calibrate(merchant_diterima)  # data asli yang TIDAK dipakai di learn()
 penilai.save("model.json")
 ```
+
+### JavaScript dan TypeScript
+
+```js
+import { History, Scorer } from 'nirabal';
+
+const penilai = new Scorer(); // atau Scorer.fromJSON(JSON.parse(teksModel))
+const riwayat = new History(kirimanLama);
+const { score, level, evidence } = penilai.score(data, riwayat);
+riwayat.add(data);
+```
+
+### PHP
+
+```php
+use Nirabal\History;
+use Nirabal\Scorer;
+
+$penilai = new Scorer(); // atau Scorer::fromJson($teksModel)
+$hasil = $penilai->score($data, new History($kirimanLama));
+echo $hasil->score, $hasil->level;
+```
+
+Di PHP-FPM, `History` hilang setelah tiap permintaan. Isi ulang dari basis data, cukup dengan kiriman tujuh hari terakhir ditambah kiriman lama yang email, nomor, atau perangkatnya sama.
+
+### Go
+
+```go
+import nirabal "github.com/ptkrisnaanggara/nirabal/go"
+
+var penilai nirabal.Scorer // atau json.Unmarshal(model, &penilai)
+riwayat := nirabal.NewHistory(kirimanLama...)
+hasil := penilai.Score(nirabal.Record{"company": "PT Probe Merchant"}, riwayat)
+```
+
+### Field
 
 Field data: `merchant`, `company`, `nib`, `npwp`, `email`, `phone`. Semuanya boleh kosong. Dari terminal: `python -m nirabal model.json < data.json`.
 
@@ -103,7 +146,7 @@ Gelombang 20 spam rapi yang isinya semua berbeda, dengan salah tuduh 5%:
 
 | Cara mengirim | Tanpa perilaku | Dengan perilaku |
 |---|---:|---:|
-| Semua dari satu IP | 1% | 94% [90-97] |
+| Semua dari satu IP | 1% | 92% [87-96] |
 | Satu perangkat, IP diganti-ganti | 1% | 95% [90-97] |
 | Lewat skrip, IP diganti-ganti | 2% | 100% [98-100] |
 | Semua diganti, dikirim dalam satu jam | 2% | 68% [61-75] |
@@ -117,12 +160,14 @@ Menilai satu data butuh di bawah 1 ms, termasuk dengan riwayat 50.000 kiriman.
 
 - Nama perusahaannya asli, tetapi **NIB, NPWP, HP, sebagian email, dan semua spamnya buatan**. Ini bukan akurasi di produksi.
 - Contoh sulit ditulis oleh pembuat modelnya, dan perusahaan di Wikidata cenderung besar. Usaha kecil belum terwakili.
-- Janji salah tuduh berlaku rata-rata dan hanya jika merchant baru serupa dengan data kalibrasi. Dengan `history`, teorinya tidak menjamin penuh. Hasil ukurnya rata-rata 4,7% untuk target 5% dan 0,9% untuk target 1% (30 simulasi), tetapi satu simulasi bisa mencapai 8,2%.
+- Janji salah tuduh berlaku rata-rata dan hanya jika merchant baru serupa dengan data kalibrasi. Dengan `history`, teorinya tidak menjamin penuh. Hasil ukurnya rata-rata 4,4% untuk target 5% dan 0,8% untuk target 1% (30 simulasi), tetapi satu simulasi bisa mencapai 7,4%.
 - IP, perangkat, dan jam kirim pada pengujian semuanya buatan. Promo atau acara pendaftaran dapat terbaca sebagai lonjakan.
 
 Ulangi: `pip install faker scikit-learn nirnama`, lalu `PYTHONPATH=. python uji/evaluasi.py` (juga `belajar.py`, `kelompok.py`, `perilaku.py`, `kecepatan.py`, `keabsahan.py`, `keabsahan_riwayat.py`, `keabsahan_perilaku.py`).
 
 ## Kontribusi
+
+Python adalah acuan: ubah di sana dulu, jalankan `PYTHONPATH=. python scripts/sync_ports.py`, lalu sesuaikan `js/`, `php/`, dan `go/` sampai tesnya lolos.
 
 Contoh spam yang lolos atau data asli yang salah tuduh paling membantu. **Jangan kirim data milik orang sungguhan**; ganti dengan data buatan yang polanya sama.
 

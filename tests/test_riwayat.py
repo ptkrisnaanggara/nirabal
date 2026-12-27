@@ -8,7 +8,6 @@ from nirabal.bukti import canonical_email, clean_name, digits, national_phone, s
 from nirabal.riwayat import RECENT, distinctive, network, parse_time
 
 BASE = {"company": "PT Lereng Sumber Rasa", "submitted_at": "2026-12-27 15:00:00", "ip": "203.0.113.7"}
-# 203.0.113.0/24 adalah alamat dokumentasi, yang dianggap privat oleh Python.
 IP = "36.68.1.7"
 WORDS = [
     "sumber",
@@ -124,8 +123,8 @@ def test_ip_hanya_dalam_24_jam_dan_bukan_masa_depan():
         ("127.0.0.1", ""),
         ("bukan ip", ""),
         ("", ""),
-        ("2404:c0:1:2:3::1", "2404:c0:1:2::/64"),
-        ("2404:c0:1:2:9::9", "2404:c0:1:2::/64"),
+        ("2404:c0:1:2:3::1", "240400c000010002/64"),
+        ("2404:c0:1:2:9::9", "240400c000010002/64"),
     ],
 )
 def test_alamat(value, expected):

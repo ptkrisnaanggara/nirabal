@@ -6,6 +6,7 @@ Identitas disimpan apa adanya di memori dan tidak pernah ditulis ke disk oleh ni
 import ipaddress
 import json
 import math
+import re
 from bisect import bisect_left, bisect_right, insort
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
@@ -14,7 +15,7 @@ from functools import lru_cache
 from itertools import pairwise
 from pathlib import Path
 
-from .bukti import canonical_email, clean_name, digits, national_phone, similarity, trigrams
+from .bukti import canonical_email, clean_name, digits, field, national_phone, similarity, strip, trigrams
 
 Record = Mapping[str, str]
 HOUR = 3600.0
@@ -31,45 +32,62 @@ MAKERS = {
     "phone": national_phone,
     "nib": digits,
     "npwp": digits,
-    "device": str.strip,
+    "device": strip,
 }
+
+
+ISO = re.compile(
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})"
+    r"(?:[T ]([0-9]{2}):([0-9]{2})(?::([0-9]{2})(\.[0-9]{1,9})?)?(Z|[+-][0-9]{2}:?[0-9]{2})?)?"
+)
+EPOCH = re.compile(r"-?[0-9]{1,15}(?:\.[0-9]{1,9})?")
 
 
 def parse_time(value: object) -> float | None:
     """Baca ISO 8601, datetime, atau detik epoch. Waktu tanpa zona dianggap UTC."""
+    if isinstance(value, datetime):
+        return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).timestamp()
+    text = strip(str(value))
+    if EPOCH.fullmatch(text):
+        return float(text)
+    if not (match := ISO.fullmatch(text)):
+        return None
+    year, month, day, hour, minute, second = (int(x or 0) for x in match.groups()[:6])
     try:
-        if isinstance(value, str):
-            try:
-                seconds = float(value)
-            except ValueError:
-                value = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-            else:
-                return seconds if math.isfinite(seconds) else None
-        if isinstance(value, datetime):
-            return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).timestamp()
-        if isinstance(value, (int, float)) and math.isfinite(value):
-            return float(value)
-    except (ValueError, OverflowError):
-        pass
-    return None
+        moment = datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    seconds = moment.timestamp() + float(match[7] or 0)
+    zone = match[8]
+    if zone and zone != "Z":
+        offset = int(zone[1:3]) * 3600 + int(zone[-2:]) * 60
+        seconds -= offset if zone[0] == "+" else -offset
+    return seconds
+
+
+# Alamat dalam jaringan biasanya milik proxy sendiri, bukan pengirim.
+INTERNAL = [
+    ipaddress.ip_network(block)
+    for block in ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16")
+    + ("172.16.0.0/12", "192.168.0.0/16", "::/64", "fc00::/7", "fe80::/10")
+]
 
 
 def network(value: str) -> str:
     """Alamat IPv4 apa adanya; IPv6 per /64, karena satu pelanggan mendapat satu blok."""
     try:
-        address = ipaddress.ip_address(value.strip())
+        address = ipaddress.ip_address(strip(value))
     except ValueError:
         return ""
     if isinstance(address, ipaddress.IPv6Address):
-        if address.ipv4_mapped is None:
-            return str(ipaddress.ip_network((int(address) >> 64 << 64, 64)))
-        address = address.ipv4_mapped
-    # Alamat dalam jaringan biasanya milik proxy sendiri, bukan pengirim.
-    return "" if address.is_private or address.is_loopback else str(address)
+        address = address.ipv4_mapped or address
+    if "%" in value or any(address.version == block.version and address in block for block in INTERNAL):
+        return ""
+    return str(address) if address.version == 4 else f"{int(address) >> 64:016x}/64"
 
 
 def usaha(record: Record) -> str:
-    return clean_name(record.get("company", "") or record.get("merchant", ""))
+    return clean_name(field(record, "company") or field(record, "merchant"))
 
 
 @lru_cache(maxsize=1)
@@ -111,9 +129,9 @@ class History:
             self._seen.append([])
             for gram in self._grams[number]:
                 self._by_gram[gram].append(number)
-        for field, make in MAKERS.items():
-            if value := make(record.get(field, "")):
-                owners = self._by_key[field, value]
+        for key, make in MAKERS.items():
+            if value := make(field(record, key)):
+                owners = self._by_key[key, value]
                 # Satu lebih banyak dari yang dibutuhkan, karena usaha sendiri tidak dihitung.
                 if number not in owners and len(owners) <= ENOUGH:
                     owners.append(number)
@@ -121,18 +139,18 @@ class History:
         if time is not None:
             insort(self._times, time)
             insort(self._seen[number], time)
-            if ip := network(record.get("ip", "")):
+            if ip := network(field(record, "ip")):
                 insort(self._by_ip[ip], (time, number))
 
     def shared(self, record: Record) -> dict[str, int]:
         """Jumlah usaha lain yang memakai identitas yang sama, per field (paling banyak 5)."""
         me = self._names.get(usaha(record))
         result = {}
-        for field, make in MAKERS.items():
-            value = make(record.get(field, ""))
-            others = [n for n in self._by_key.get((field, value), ()) if n != me] if value else []
+        for key, make in MAKERS.items():
+            value = make(field(record, key))
+            others = [n for n in self._by_key.get((key, value), ()) if n != me] if value else []
             if others:
-                result[field] = min(len(others), ENOUGH)
+                result[key] = min(len(others), ENOUGH)
         return result
 
     def similar(self, record: Record) -> int:
@@ -175,7 +193,7 @@ class History:
 
     def same_ip(self, record: Record) -> int:
         """Jumlah usaha lain dari IP yang sama dalam 24 jam terakhir (paling banyak 5)."""
-        time, ip = parse_time(record.get("submitted_at")), network(record.get("ip", ""))
+        time, ip = parse_time(record.get("submitted_at")), network(field(record, "ip"))
         if time is None or not ip:
             return 0
         rows = self._by_ip.get(ip, [])

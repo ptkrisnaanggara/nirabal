@@ -17,8 +17,11 @@ from .bukti import (
     default_model,
     digit_bits,
     digits,
+    field,
+    lower,
     name_bits,
     national_phone,
+    strip,
     word_bits,
 )
 from .riwayat import ENOUGH, History, Record, poisson_bits
@@ -56,18 +59,18 @@ def _clip(value: float, low: float, high: float) -> float:
 
 
 def _name(record: Record) -> str:
-    merchant, company = record.get("merchant", ""), record.get("company", "")
-    return merchant if clean_name(merchant) in clean_name(company) and merchant else f"{merchant} {company}".strip()
+    merchant, company = field(record, "merchant"), field(record, "company")
+    return merchant if clean_name(merchant) in clean_name(company) and merchant else strip(f"{merchant} {company}")
 
 
 def gather(record: Record, history: History, model: LetterModel) -> list[Evidence]:
     """Kumpulkan bukti dari isi data dan kaitannya dengan data lain."""
     found: list[Evidence] = []
 
-    nib = digits(record.get("nib", "")).lstrip("0")
-    npwp = re.sub(r"000$", "", digits(record.get("npwp", ""))).lstrip("0")
+    nib = digits(field(record, "nib")).lstrip("0")
+    npwp = re.sub(r"000$", "", digits(field(record, "npwp"))).lstrip("0")
     for kind, number, width, limit in (("nib", nib, (13,), 20), ("npwp", npwp, (15, 16), 20)):
-        raw = digits(record.get(kind, ""))
+        raw = digits(field(record, kind))
         if raw and len(raw) not in width:
             found.append(Evidence(kind, 4.0, f"{len(raw)} digit, seharusnya {' atau '.join(map(str, width))}"))
         elif raw and len(number) < 4:
@@ -75,7 +78,7 @@ def gather(record: Record, history: History, model: LetterModel) -> list[Evidenc
         elif (bits := digit_bits(number)) > 3:
             found.append(Evidence(kind, min(bits, limit), "angkanya berpola, bukan acak"))
     # Nomor cantik lazim dipakai usaha asli, jadi bobot HP dibatasi.
-    if (bits := digit_bits(national_phone(record.get("phone", ""))[3:])) > 5:
+    if (bits := digit_bits(national_phone(field(record, "phone"))[3:])) > 5:
         found.append(Evidence("phone", _clip(bits / 4, 0, 4), "nomor HP berpola"))
 
     name = _name(record)
@@ -89,8 +92,8 @@ def gather(record: Record, history: History, model: LetterModel) -> list[Evidenc
         if bits := word_bits(name):
             found.append(Evidence("kata", bits, "nama memakai kata uji coba"))
 
-    email = record.get("email", "")
-    local, _, domain = email.lower().partition("@")
+    email = field(record, "email")
+    local, _, domain = lower(strip(email)).partition("@")
     if domain == "gmail.com" and local.count(".") >= 2 and min(map(len, local.split("."))) <= 2:
         found.append(Evidence("email", 2.0, "titik Gmail tidak wajar"))
     if domain and domain.split(".")[0] == local and domain not in FREE:
@@ -104,8 +107,8 @@ def gather(record: Record, history: History, model: LetterModel) -> list[Evidenc
 def _links(record: Record, history: History) -> list[Evidence]:
     """Kaitan identitas dan nama dengan kiriman lain."""
     found = [
-        Evidence("tautan", min(4.0 + 2 * n, 12), f"{LINKS[field]} juga dipakai {_count(n)} usaha lain")
-        for field, n in history.shared(record).items()
+        Evidence("tautan", min(4.0 + 2 * n, 12), f"{LINKS[key]} juga dipakai {_count(n)} usaha lain")
+        for key, n in history.shared(record).items()
     ]
     if (n := history.similar(record)) >= 2:
         found.append(Evidence("tautan", 2.0 * n, f"namanya mirip {_count(n)} kiriman lain"))
@@ -115,11 +118,11 @@ def _links(record: Record, history: History) -> list[Evidence]:
 def _behaviour(record: Record, history: History) -> list[Evidence]:
     """Cara data dikirim: alat, IP, dan lonjakan jumlah kiriman."""
     found = []
-    agent = record.get("user_agent")
-    if agent is not None:
-        if not agent.strip():
+    if record.get("user_agent") is not None:
+        agent = lower(strip(field(record, "user_agent")))
+        if not agent:
             found.append(Evidence("agen", 3.0, "user agent kosong"))
-        elif any(tool in agent.lower() for tool in SCRIPTS):
+        elif any(tool in agent for tool in SCRIPTS):
             found.append(Evidence("agen", 5.0, "dikirim skrip, bukan browser biasa"))
     if n := history.same_ip(record):
         bits = min(poisson_bits(n, SHARED_IP), 10.0)
@@ -141,16 +144,16 @@ def _index(history: History | Iterable[Record]) -> History:
 
 def _pieces(record: Record) -> list[int]:
     """Potongan 2-4 huruf dari nama dan email, di-hash supaya teks aslinya tidak disimpan."""
-    local, _, domain = canonical_email(record.get("email", "")).partition("@")
+    local, _, domain = canonical_email(field(record, "email")).partition("@")
     pieces = []
-    for field, words in (("n", clean_name(_name(record)).split()), ("e", [local] if local else [])):
+    for kind, words in (("n", clean_name(_name(record)).split()), ("e", [local] if local else [])):
         for word in words:
             text = f" {word} "
-            pieces += [f"{field}:{text[i : i + n]}" for n in (2, 3, 4) for i in range(len(text) - n + 1)]
+            pieces += [f"{kind}:{text[i : i + n]}" for n in (2, 3, 4) for i in range(len(text) - n + 1)]
     # Gmail dan sejenisnya dipakai spam maupun usaha asli, jadi tidak dipelajari.
     if domain and domain not in FREE:
         pieces.append(f"d:{domain}")
-    return [zlib.crc32(piece.encode()) % SLOTS for piece in pieces]
+    return [zlib.crc32(piece.encode(errors="replace")) % SLOTS for piece in pieces]
 
 
 class Scorer:
@@ -182,11 +185,15 @@ class Scorer:
         if abs(learned) >= 0.1:
             kind = "spam" if learned > 0 else "asli"
             evidence.append(Evidence("belajar", learned, f"mirip data yang ditandai {kind}"))
-        return sum(e.bits for e in evidence), evidence
+        total = 0.0
+        for e in evidence:
+            total += e.bits
+        # Dibulatkan supaya nilai yang seri tetap seri di semua bahasa pemrograman.
+        return math.floor(total * 1e9 + 0.5) / 1e9, evidence
 
     def score(self, record: Record, history: History | Iterable[Record] = ()) -> Result:
         total, evidence = self.bits(record, history)
-        value = round(100 / (1 + 2 ** -_clip(total + PRIOR_BITS, -50, 50)))
+        value = math.floor(100 / (1 + 2 ** -_clip(total + PRIOR_BITS, -50, 50)) + 0.5)
         p_value = None
         if self.calibration:
             above = len(self.calibration) - bisect_left(self.calibration, total)
@@ -212,13 +219,13 @@ class Scorer:
         history = _index(history)
         self.calibration = sorted(self.bits(record, history)[0] for record in accepted)
 
+    def state(self) -> dict[str, object]:
+        """Hasil belajar dan kalibrasi. Bentuknya sama di Python, JavaScript, PHP, dan Go."""
+        good, bad = ({str(k): n for k, n in sorted(c.items())} for c in self.counts)
+        return {"asli": good, "spam": bad, "calibration": self.calibration}
+
     def save(self, path: str | Path) -> None:
-        state = {
-            "asli": self.counts[False],
-            "spam": self.counts[True],
-            "calibration": [round(v, 3) for v in self.calibration],
-        }
-        Path(path).write_text(json.dumps(state))
+        Path(path).write_text(json.dumps(self.state()))
 
     @classmethod
     def load(cls, path: str | Path, language: LetterModel | None = None) -> "Scorer":

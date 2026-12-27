@@ -1,0 +1,16 @@
+{
+  "name": "nirabal",
+  "version": "0.2.0",
+  "description": "Skor data pendaftaran yang tampak dummy atau spam",
+  "keywords": ["spam", "kyc", "fraud", "indonesia", "nib", "npwp"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/ptkrisnaanggara/nirabal.git", "directory": "js" },
+  "type": "module",
+  "sideEffects": false,
+  "types": "./src/index.d.ts",
+  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" } },
+  "files": ["src"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" }
+}

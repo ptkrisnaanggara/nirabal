@@ -51,8 +51,22 @@ def digit_bits(number: str) -> float:
 # --- Nama: model bahasa huruf (n-gram dengan pemulusan Witten-Bell) ---
 
 
+def lower(text: str) -> str:
+    """Huruf kecil untuk A-Z saja, supaya hasilnya sama di semua bahasa pemrograman."""
+    return re.sub("[A-Z]+", lambda m: m.group().lower(), text)
+
+
+def strip(text: str) -> str:
+    return text.strip(" \t\r\n")
+
+
+def field(record: Mapping[str, object], name: str) -> str:
+    value = record.get(name)
+    return "" if value is None else str(value)
+
+
 def clean_name(text: str) -> str:
-    words = re.findall(r"[a-z0-9]+", text.lower())
+    words = re.findall(r"[a-z0-9]+", lower(text))
     return " ".join(w for w in words if w not in COMMON)
 
 
@@ -134,7 +148,7 @@ STRONG = TEST_WORDS - {"merchant", "perusahaan", "company", "user", "sample", "d
 
 
 def word_bits(name: str) -> float:
-    words = set(re.findall(r"[a-z]+", name.lower()))
+    words = set(re.findall(r"[a-z]+", lower(name)))
     return 7.0 if words & STRONG else 3.0 if words & TEST_WORDS else 0.0
 
 
@@ -143,7 +157,7 @@ def word_bits(name: str) -> float:
 
 def canonical_email(email: str) -> str:
     """Samakan alias Gmail, yang mengabaikan titik dan teks setelah tanda +."""
-    local, _, domain = email.strip().lower().partition("@")
+    local, _, domain = lower(strip(email)).partition("@")
     if domain in ("gmail.com", "googlemail.com"):
         local, domain = local.split("+")[0].replace(".", ""), "gmail.com"
     return f"{local}@{domain}" if domain else ""

@@ -22,7 +22,7 @@ LABELS = {
 
 def parse(text: str) -> dict[str, str]:
     if text.lstrip().startswith("{"):
-        return {k: str(v) for k, v in json.loads(text).items() if v is not None}
+        return json.loads(text)
     pairs = (re.split(r"\t+|\s{2,}", line.strip(), maxsplit=1) for line in text.splitlines())
     return {LABELS[p[0].lower()]: p[1] for p in pairs if len(p) == 2 and p[0].lower() in LABELS}
 
