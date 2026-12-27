@@ -18,16 +18,16 @@ Namanya gabungan *nir* (tanpa) dan *abal* (dari "abal-abal"). Saudaranya, [nirna
 
 ## Pasang
 
-Tanpa dependensi dan tanpa koneksi jaringan. Belum ada di PyPI, npm, atau Packagist, jadi pasang dari repo ini:
+Tanpa dependensi dan tanpa koneksi jaringan.
 
 | Bahasa | Butuh | Cara pasang |
 |---|---|---|
-| Python | 3.10+ | `pip install git+https://github.com/ptkrisnaanggara/nirabal` |
-| JavaScript/TypeScript | Node.js 20+ | unduh repo, lalu `npm install ./nirabal/js` |
-| PHP | 8.1+ | tambahkan repo ini sebagai [repositori VCS](https://getcomposer.org/doc/05-repositories.md#vcs) di Composer, lalu `composer require ptkrisnaanggara/nirabal:dev-main` |
-| Go | 1.21+ | `go get github.com/ptkrisnaanggara/nirabal/go@main` |
+| Python | 3.10+ | `pip install nirabal` |
+| JavaScript/TypeScript | Node.js 20+ | `npm install nirabal` |
+| PHP | 8.1+ | `composer require ptkrisnaanggara/nirabal` |
+| Go | 1.21+ | `go get github.com/ptkrisnaanggara/nirabal/go` |
 
-**Semua bahasa harus memberi hasil yang sama:** CI menguji keempatnya dengan [kasus yang sama](spec/cases.json), dengan Python sebagai acuan. Bentuk modelnya juga sama, jadi model yang dilatih di Python bisa dipakai di bahasa lain. Perintah terminal hanya ada di Python.
+**Semua bahasa harus memberi hasil yang sama:** CI menguji keempatnya dengan [kasus yang sama](https://github.com/ptkrisnaanggara/nirabal/blob/main/spec/cases.json), dengan Python sebagai acuan. Bentuk modelnya juga sama, jadi model yang dilatih di Python bisa dipakai di bahasa lain. Perintah terminal hanya ada di Python.
 
 ## Pakai
 
@@ -173,4 +173,4 @@ Contoh spam yang lolos atau data asli yang salah tuduh paling membantu. **Jangan
 
 ## Lisensi
 
-[MIT](LICENSE). Nama perusahaan dan orang di `uji/data` berasal dari [Wikidata](https://www.wikidata.org/) (CC0). Data spamnya buatan.
+[MIT](https://github.com/ptkrisnaanggara/nirabal/blob/main/LICENSE). Nama perusahaan dan orang di `uji/data` berasal dari [Wikidata](https://www.wikidata.org/) (CC0). Data spamnya buatan.

@@ -1,0 +1,13 @@
+# Isi paket Composer: hanya kode PHP, dokumen, dan lisensi.
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/go export-ignore
+/js export-ignore
+/nirabal export-ignore
+/php/tests export-ignore
+/pyproject.toml export-ignore
+/scripts export-ignore
+/spec export-ignore
+/tests export-ignore
+/uji export-ignore

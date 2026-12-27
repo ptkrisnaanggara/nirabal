@@ -9,12 +9,26 @@ description = "Skor data pendaftaran yang tampak dummy atau spam"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
+authors = [{ name = "nirabal contributors" }]
+keywords = ["spam", "kyc", "fraud", "indonesia", "nib", "npwp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Natural Language :: Indonesian",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
 
 [project.urls]
 Repository = "https://github.com/ptkrisnaanggara/nirabal"
+Changelog = "https://github.com/ptkrisnaanggara/nirabal/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["nirabal"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/nirabal", "/tests", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 
 [tool.ruff]
 line-length = 120
