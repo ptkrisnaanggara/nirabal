@@ -38,7 +38,30 @@ penilai.calibrate(merchant_diterima)  # data asli yang TIDAK dipakai di learn()
 penilai.save("model.json")
 ```
 
-Field: `merchant`, `company`, `nib`, `npwp`, `email`, `phone`. Dari terminal: `python -m nirabal model.json < data.json`.
+Field data: `merchant`, `company`, `nib`, `npwp`, `email`, `phone`. Semuanya boleh kosong. Dari terminal: `python -m nirabal model.json < data.json`.
+
+### Riwayat dan perilaku
+
+Spam yang isinya rapi baru terlihat dari cara pengirimannya. Simpan riwayat, lalu sertakan field berikut jika ada:
+
+| Field | Isi |
+|---|---|
+| `submitted_at` | Waktu kirim, ISO 8601 atau detik epoch. Tanpa zona waktu dianggap UTC |
+| `ip` | IP pengirim yang sebenarnya, bukan IP proxy atau load balancer |
+| `user_agent` | User agent pengirim. Jangan kirim field ini jika tidak dicatat, karena nilai kosong dianggap mencurigakan |
+| `device` | ID perangkat atau cookie, jika ada |
+
+```python
+from nirabal import History
+
+riwayat = History(kiriman_lama)  # muat sekali saat aplikasi mulai
+hasil = penilai.score(data, riwayat)
+riwayat.add(data)                # setelah dinilai
+```
+
+Kalibrasi harus memakai field dan riwayat yang sejenis: `penilai.calibrate(merchant_diterima, history=riwayat)`. Lonjakan baru dihitung setelah riwayatnya mencakup tiga hari.
+
+`History` menyimpan email, nomor, dan IP di memori, dan tidak menulisnya ke disk. IP dan ID perangkat dapat tergolong data pribadi.
 
 **Pakai untuk mengurutkan antrean tinjauan, bukan menolak otomatis.**
 
@@ -52,9 +75,11 @@ Setiap bukti dihitung sebagai log2 rasio kemungkinan (bit), lalu dijumlahkan.
 | Nama | Model bahasa huruf dari 4.455 nama Indonesia, dibandingkan dengan model ketikan asal di keyboard | n-gram dengan pemulusan Witten-Bell |
 | Belajar dari reviewer | Naive Bayes potongan 2-4 huruf dari nama dan email | [Freeman 2013, LinkedIn](https://dsmfreeman.github.io/papers/namespam.pdf): salah tuduh 3,3%, sebelumnya 7,0% dengan regex |
 | Kaitan antar kiriman | Email, HP, NIB, NPWP yang sama, dan nama yang mirip | Terinspirasi [Xiao, Freeman & Hwa 2015](https://dsmfreeman.github.io/papers/clustering.pdf): AUC 0,98 per kelompok |
+| IP | Jumlah usaha lain dari IP yang sama dalam 24 jam, dengan uji Poisson. Bobotnya kecil di awal karena operator seluler sering membagi satu IP | Rata-rata wajarnya perkiraan kami |
+| Lonjakan | Kiriman satu jam terakhir dibandingkan dengan tujuh hari sebelumnya, dengan sebaran binomial negatif | Statistik standar untuk data cacahan |
 | Batas salah tuduh | p-value konformal dari merchant asli | [Bates dkk. 2023](https://arxiv.org/abs/2104.08279) |
 
-Bobot kata uji coba, pola email, dan kaitan antar kiriman masih perkiraan kami, belum diukur dari data KYC.
+Bobot kata uji coba, pola email, kaitan antar kiriman, dan perilaku masih perkiraan kami, belum diukur dari data KYC.
 
 ## Hasil uji
 
@@ -71,16 +96,31 @@ Diuji pada 365 nama perusahaan Indonesia asli yang tidak pernah dilihat model. K
 Spam rapi baru tertangkap setelah belajar atau jika saling terkait (batas salah tuduh 5%):
 
 - 100 label: 72%; 300 label: 86%. Setara naive Bayes dan regresi logistik scikit-learn pada titik ini, tetapi AUC-nya sedikit di bawah (0,957 dan 0,975 pada 300 label).
-- Email Gmail atau HP yang sama: 100% mulai kiriman kedua. Nama satu pola: 74% mulai kiriman ketiga.
-- Spam rapi yang semuanya berbeda: 1%. **Isi data saja tidak cukup**; perlu IP, perangkat, OTP, atau cek NIB ke OSS.
+- Email Gmail atau HP yang sama: 100% mulai kiriman kedua. Nama satu pola: 72% mulai kiriman ketiga.
+- Spam rapi yang isinya semua berbeda: 1%. **Isi data saja tidak cukup**, jadi perlu sinyal perilaku.
+
+Gelombang 20 spam rapi yang isinya semua berbeda, dengan salah tuduh 5%:
+
+| Cara mengirim | Tanpa perilaku | Dengan perilaku |
+|---|---:|---:|
+| Semua dari satu IP | 1% | 94% [90-97] |
+| Satu perangkat, IP diganti-ganti | 1% | 95% [90-97] |
+| Lewat skrip, IP diganti-ganti | 2% | 100% [98-100] |
+| Semua diganti, dikirim dalam satu jam | 2% | 68% [61-75] |
+| Semua diganti, disebar tiga hari | 1% | 1% [0-3] |
+
+Yang terakhir tetap lolos. Untuk itu perlu OTP, dokumen, atau cek NIB ke OSS.
+
+Menilai satu data butuh di bawah 1 ms, termasuk dengan riwayat 50.000 kiriman.
 
 ## Batasan pengujian
 
 - Nama perusahaannya asli, tetapi **NIB, NPWP, HP, sebagian email, dan semua spamnya buatan**. Ini bukan akurasi di produksi.
 - Contoh sulit ditulis oleh pembuat modelnya, dan perusahaan di Wikidata cenderung besar. Usaha kecil belum terwakili.
-- Janji salah tuduh berlaku rata-rata dan hanya jika merchant baru serupa dengan data kalibrasi. Dengan `history`, teorinya tidak menjamin penuh, tetapi hasil ukurnya tetap sesuai: rata-rata 4,9% untuk target 5% (15 pembagian acak).
+- Janji salah tuduh berlaku rata-rata dan hanya jika merchant baru serupa dengan data kalibrasi. Dengan `history`, teorinya tidak menjamin penuh. Hasil ukurnya rata-rata 4,7% untuk target 5% dan 0,9% untuk target 1% (30 simulasi), tetapi satu simulasi bisa mencapai 8,2%.
+- IP, perangkat, dan jam kirim pada pengujian semuanya buatan. Promo atau acara pendaftaran dapat terbaca sebagai lonjakan.
 
-Ulangi: `pip install faker scikit-learn nirnama`, lalu `PYTHONPATH=. python uji/evaluasi.py` (juga `belajar.py`, `kelompok.py`, `keabsahan.py`, `keabsahan_riwayat.py`).
+Ulangi: `pip install faker scikit-learn nirnama`, lalu `PYTHONPATH=. python uji/evaluasi.py` (juga `belajar.py`, `kelompok.py`, `perilaku.py`, `kecepatan.py`, `keabsahan.py`, `keabsahan_riwayat.py`, `keabsahan_perilaku.py`).
 
 ## Kontribusi
 

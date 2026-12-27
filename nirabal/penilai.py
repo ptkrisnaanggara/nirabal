@@ -6,7 +6,7 @@ import re
 import zlib
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,14 +19,18 @@ from .bukti import (
     digits,
     name_bits,
     national_phone,
-    similarity,
-    trigrams,
     word_bits,
 )
+from .riwayat import ENOUGH, History, Record, poisson_bits
 
-Record = Mapping[str, str]
 FREE = {"gmail.com", "yahoo.com", "yahoo.co.id", "outlook.com", "hotmail.com", "icloud.com"}
 PRIOR_BITS = -6.0  # anggapan awal: sekitar 1 dari 65 data adalah spam
+# Rata-rata usaha lain di satu IP per hari. Sengaja tinggi, karena operator seluler
+# di Indonesia sering membagi satu IP ke banyak pelanggan.
+SHARED_IP = 0.5
+# okhttp dan axios tidak dimasukkan, karena dipakai aplikasi ponsel yang sah.
+SCRIPTS = ("curl/", "wget/", "python", "go-http-client", "node-fetch", "postman", "headless")
+LINKS = {"email": "email", "phone": "nomor HP", "nib": "NIB", "npwp": "NPWP", "device": "perangkat"}
 JUNK_SHARE = 0.3  # perkiraan bagian spam yang namanya ketikan asal
 SLOTS = 65_536
 SMOOTHING = 0.1
@@ -56,7 +60,7 @@ def _name(record: Record) -> str:
     return merchant if clean_name(merchant) in clean_name(company) and merchant else f"{merchant} {company}".strip()
 
 
-def gather(record: Record, history: Sequence[Record], model: LetterModel) -> list[Evidence]:
+def gather(record: Record, history: History, model: LetterModel) -> list[Evidence]:
     """Kumpulkan bukti dari isi data dan kaitannya dengan data lain."""
     found: list[Evidence] = []
 
@@ -93,40 +97,46 @@ def gather(record: Record, history: Sequence[Record], model: LetterModel) -> lis
         found.append(Evidence("email", 3.0, "nama email sama dengan domainnya"))
 
     found.extend(_links(record, history))
+    found.extend(_behaviour(record, history))
     return found
 
 
-def _links(record: Record, history: Sequence[Record]) -> list[Evidence]:
-    """Cari kiriman lain yang memakai identitas sama atau nama yang mirip."""
-    if not history:
-        return []
-    company = clean_name(record.get("company", "") or record.get("merchant", ""))
-    grams = trigrams(company)
-    keys = {
-        "email": canonical_email(record.get("email", "")),
-        "phone": national_phone(record.get("phone", "")),
-        "nib": digits(record.get("nib", "")),
-        "npwp": digits(record.get("npwp", "")),
-    }
-    makers = {"email": canonical_email, "phone": national_phone, "nib": digits, "npwp": digits}
-    shared: dict[str, set[str]] = {}
-    similar: set[str] = set()
-    for old in history:
-        other = clean_name(old.get("company", "") or old.get("merchant", ""))
-        if other == company:
-            continue  # kiriman ulang usaha yang sama
-        for field, value in keys.items():
-            if value and makers[field](old.get(field, "")) == value:
-                shared.setdefault(field, set()).add(other)
-        if similarity(grams, trigrams(other)) >= 0.5:
-            similar.add(other)
+def _links(record: Record, history: History) -> list[Evidence]:
+    """Kaitan identitas dan nama dengan kiriman lain."""
     found = [
-        Evidence("tautan", min(4.0 + 2 * len(names), 12), f"{field} juga dipakai {len(names)} usaha lain")
-        for field, names in shared.items()
+        Evidence("tautan", min(4.0 + 2 * n, 12), f"{LINKS[field]} juga dipakai {_count(n)} usaha lain")
+        for field, n in history.shared(record).items()
     ]
-    if len(similar) >= 2:
-        found.append(Evidence("tautan", min(2.0 * len(similar), 10), f"namanya mirip {len(similar)} kiriman lain"))
+    if (n := history.similar(record)) >= 2:
+        found.append(Evidence("tautan", 2.0 * n, f"namanya mirip {_count(n)} kiriman lain"))
     return found
+
+
+def _behaviour(record: Record, history: History) -> list[Evidence]:
+    """Cara data dikirim: alat, IP, dan lonjakan jumlah kiriman."""
+    found = []
+    agent = record.get("user_agent")
+    if agent is not None:
+        if not agent.strip():
+            found.append(Evidence("agen", 3.0, "user agent kosong"))
+        elif any(tool in agent.lower() for tool in SCRIPTS):
+            found.append(Evidence("agen", 5.0, "dikirim skrip, bukan browser biasa"))
+    if n := history.same_ip(record):
+        bits = min(poisson_bits(n, SHARED_IP), 10.0)
+        found.append(Evidence("ip", bits, f"{_count(n)} usaha lain dari IP yang sama dalam 24 jam"))
+    now, bits = history.surge(record)
+    if bits > 7:
+        # Merchant asli yang kebetulan mendaftar saat lonjakan ikut terkena, jadi bobotnya kecil.
+        found.append(Evidence("lonjakan", 3.0, f"{now} kiriman dalam satu jam, jauh di atas biasanya"))
+    return found
+
+
+def _count(n: int) -> str:
+    return f"{n} atau lebih" if n >= ENOUGH else str(n)
+
+
+def _index(history: History | Iterable[Record]) -> History:
+    return history if isinstance(history, History) else History(history)
 
 
 def _pieces(record: Record) -> list[int]:
@@ -166,15 +176,15 @@ class Scorer:
         )
         return _clip(ratio / self.OVERLAP, -self.MAX_LEARNED, self.MAX_LEARNED)
 
-    def bits(self, record: Record, history: Sequence[Record] = ()) -> tuple[float, list[Evidence]]:
-        evidence = gather(record, history, self.language)
+    def bits(self, record: Record, history: History | Iterable[Record] = ()) -> tuple[float, list[Evidence]]:
+        evidence = gather(record, _index(history), self.language)
         learned = self._learned(record)
         if abs(learned) >= 0.1:
             kind = "spam" if learned > 0 else "asli"
             evidence.append(Evidence("belajar", learned, f"mirip data yang ditandai {kind}"))
         return sum(e.bits for e in evidence), evidence
 
-    def score(self, record: Record, history: Sequence[Record] = ()) -> Result:
+    def score(self, record: Record, history: History | Iterable[Record] = ()) -> Result:
         total, evidence = self.bits(record, history)
         value = round(100 / (1 + 2 ** -_clip(total + PRIOR_BITS, -50, 50)))
         p_value = None
@@ -192,13 +202,14 @@ class Scorer:
         self.counts[spam].update(_pieces(record))
         self.calibration = []
 
-    def calibrate(self, accepted: Iterable[Record], history: Sequence[Record] = ()) -> None:
+    def calibrate(self, accepted: Iterable[Record], history: History | Iterable[Record] = ()) -> None:
         """Atur batas dari merchant asli yang TIDAK dipakai di learn().
 
         Untuk merchant baru yang serupa, peluang p_value <= a rata-rata tidak lebih dari a.
         Level "tinggi" (a = 1%) baru bisa tercapai jika datanya minimal 99.
         Jika score() nanti memakai history, berikan history yang sejenis di sini.
         """
+        history = _index(history)
         self.calibration = sorted(self.bits(record, history)[0] for record in accepted)
 
     def save(self, path: str | Path) -> None:

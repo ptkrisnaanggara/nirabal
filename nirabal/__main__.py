@@ -14,6 +14,9 @@ LABELS = {
     "npwp number": "npwp",
     "business email": "email",
     "business phone": "phone",
+    "submitted at": "submitted_at",
+    "ip address": "ip",
+    "user agent": "user_agent",
 }
 
 
