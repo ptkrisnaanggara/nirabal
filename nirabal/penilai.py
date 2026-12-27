@@ -1,0 +1,219 @@
+"""Gabungkan bukti menjadi skor, belajar dari reviewer, dan atur batas salah tuduh."""
+
+import json
+import math
+import re
+import zlib
+from bisect import bisect_left
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from .bukti import (
+    LetterModel,
+    canonical_email,
+    clean_name,
+    default_model,
+    digit_bits,
+    digits,
+    name_bits,
+    national_phone,
+    similarity,
+    trigrams,
+    word_bits,
+)
+
+Record = Mapping[str, str]
+FREE = {"gmail.com", "yahoo.com", "yahoo.co.id", "outlook.com", "hotmail.com", "icloud.com"}
+PRIOR_BITS = -6.0  # anggapan awal: sekitar 1 dari 65 data adalah spam
+JUNK_SHARE = 0.3  # perkiraan bagian spam yang namanya ketikan asal
+SLOTS = 65_536
+SMOOTHING = 0.1
+
+
+@dataclass(frozen=True)
+class Evidence:
+    kind: str
+    bits: float  # positif mengarah ke spam, negatif ke data asli
+    text: str
+
+
+@dataclass(frozen=True)
+class Result:
+    score: int
+    level: str  # rendah, sedang, tinggi
+    p_value: float | None  # None jika belum dikalibrasi
+    evidence: list[Evidence]
+
+
+def _clip(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
+
+
+def _name(record: Record) -> str:
+    merchant, company = record.get("merchant", ""), record.get("company", "")
+    return merchant if clean_name(merchant) in clean_name(company) and merchant else f"{merchant} {company}".strip()
+
+
+def gather(record: Record, history: Sequence[Record], model: LetterModel) -> list[Evidence]:
+    """Kumpulkan bukti dari isi data dan kaitannya dengan data lain."""
+    found: list[Evidence] = []
+
+    nib = digits(record.get("nib", "")).lstrip("0")
+    npwp = re.sub(r"000$", "", digits(record.get("npwp", ""))).lstrip("0")
+    for kind, number, width, limit in (("nib", nib, (13,), 20), ("npwp", npwp, (15, 16), 20)):
+        raw = digits(record.get(kind, ""))
+        if raw and len(raw) not in width:
+            found.append(Evidence(kind, 4.0, f"{len(raw)} digit, seharusnya {' atau '.join(map(str, width))}"))
+        elif raw and len(number) < 4:
+            found.append(Evidence(kind, float(limit), "hampir semuanya nol"))
+        elif (bits := digit_bits(number)) > 3:
+            found.append(Evidence(kind, min(bits, limit), "angkanya berpola, bukan acak"))
+    # Nomor cantik lazim dipakai usaha asli, jadi bobot HP dibatasi.
+    if (bits := digit_bits(national_phone(record.get("phone", ""))[3:])) > 5:
+        found.append(Evidence("phone", _clip(bits / 4, 0, 4), "nomor HP berpola"))
+
+    name = _name(record)
+    if name:
+        # Model campuran: sebagian spam memakai ketikan asal, sisanya nama yang wajar.
+        # Jadi nama wajar hampir tidak membuktikan bahwa datanya asli.
+        ratio = 2 ** _clip(name_bits(name, model), -50, 12)
+        bits = math.log2(JUNK_SHARE * ratio + 1 - JUNK_SHARE)
+        text = "nama mirip ketikan asal" if bits > 0 else "nama wajar"
+        found.append(Evidence("nama", bits, text))
+        if bits := word_bits(name):
+            found.append(Evidence("kata", bits, "nama memakai kata uji coba"))
+
+    email = record.get("email", "")
+    local, _, domain = email.lower().partition("@")
+    if domain == "gmail.com" and local.count(".") >= 2 and min(map(len, local.split("."))) <= 2:
+        found.append(Evidence("email", 2.0, "titik Gmail tidak wajar"))
+    if domain and domain.split(".")[0] == local and domain not in FREE:
+        found.append(Evidence("email", 3.0, "nama email sama dengan domainnya"))
+
+    found.extend(_links(record, history))
+    return found
+
+
+def _links(record: Record, history: Sequence[Record]) -> list[Evidence]:
+    """Cari kiriman lain yang memakai identitas sama atau nama yang mirip."""
+    if not history:
+        return []
+    company = clean_name(record.get("company", "") or record.get("merchant", ""))
+    grams = trigrams(company)
+    keys = {
+        "email": canonical_email(record.get("email", "")),
+        "phone": national_phone(record.get("phone", "")),
+        "nib": digits(record.get("nib", "")),
+        "npwp": digits(record.get("npwp", "")),
+    }
+    makers = {"email": canonical_email, "phone": national_phone, "nib": digits, "npwp": digits}
+    shared: dict[str, set[str]] = {}
+    similar: set[str] = set()
+    for old in history:
+        other = clean_name(old.get("company", "") or old.get("merchant", ""))
+        if other == company:
+            continue  # kiriman ulang usaha yang sama
+        for field, value in keys.items():
+            if value and makers[field](old.get(field, "")) == value:
+                shared.setdefault(field, set()).add(other)
+        if similarity(grams, trigrams(other)) >= 0.5:
+            similar.add(other)
+    found = [
+        Evidence("tautan", min(4.0 + 2 * len(names), 12), f"{field} juga dipakai {len(names)} usaha lain")
+        for field, names in shared.items()
+    ]
+    if len(similar) >= 2:
+        found.append(Evidence("tautan", min(2.0 * len(similar), 10), f"namanya mirip {len(similar)} kiriman lain"))
+    return found
+
+
+def _pieces(record: Record) -> list[int]:
+    """Potongan 2-4 huruf dari nama dan email, di-hash supaya teks aslinya tidak disimpan."""
+    local, _, domain = canonical_email(record.get("email", "")).partition("@")
+    pieces = []
+    for field, words in (("n", clean_name(_name(record)).split()), ("e", [local] if local else [])):
+        for word in words:
+            text = f" {word} "
+            pieces += [f"{field}:{text[i : i + n]}" for n in (2, 3, 4) for i in range(len(text) - n + 1)]
+    # Gmail dan sejenisnya dipakai spam maupun usaha asli, jadi tidak dipelajari.
+    if domain and domain not in FREE:
+        pieces.append(f"d:{domain}")
+    return [zlib.crc32(piece.encode()) % SLOTS for piece in pieces]
+
+
+class Scorer:
+    """Penilai data. Tanpa pelatihan pun sudah bisa dipakai."""
+
+    MAX_LEARNED = 15.0  # bit; satu lapisan tidak boleh menghapus semua bukti lain
+    OVERLAP = 3  # tiap huruf terhitung di potongan 2, 3, dan 4 huruf
+
+    def __init__(self, language: LetterModel | None = None) -> None:
+        self.language = language or default_model()
+        self.counts: tuple[Counter[int], Counter[int]] = (Counter(), Counter())  # asli, spam
+        self.calibration: list[float] = []
+
+    def _learned(self, record: Record) -> float:
+        """Naive Bayes multinomial: rasio kemungkinan spam terhadap asli, dalam bit."""
+        good, bad = self.counts
+        if not good or not bad:
+            return 0.0
+        per_good = good.total() + SMOOTHING * SLOTS
+        per_bad = bad.total() + SMOOTHING * SLOTS
+        ratio = sum(
+            math.log2((bad[k] + SMOOTHING) * per_good / ((good[k] + SMOOTHING) * per_bad)) for k in _pieces(record)
+        )
+        return _clip(ratio / self.OVERLAP, -self.MAX_LEARNED, self.MAX_LEARNED)
+
+    def bits(self, record: Record, history: Sequence[Record] = ()) -> tuple[float, list[Evidence]]:
+        evidence = gather(record, history, self.language)
+        learned = self._learned(record)
+        if abs(learned) >= 0.1:
+            kind = "spam" if learned > 0 else "asli"
+            evidence.append(Evidence("belajar", learned, f"mirip data yang ditandai {kind}"))
+        return sum(e.bits for e in evidence), evidence
+
+    def score(self, record: Record, history: Sequence[Record] = ()) -> Result:
+        total, evidence = self.bits(record, history)
+        value = round(100 / (1 + 2 ** -_clip(total + PRIOR_BITS, -50, 50)))
+        p_value = None
+        if self.calibration:
+            above = len(self.calibration) - bisect_left(self.calibration, total)
+            p_value = (1 + above) / (1 + len(self.calibration))
+            level = "tinggi" if p_value <= 0.01 else "sedang" if p_value <= 0.05 else "rendah"
+        else:
+            level = "tinggi" if value >= 90 else "sedang" if value >= 30 else "rendah"
+        evidence.sort(key=lambda e: -abs(e.bits))
+        return Result(value, level, p_value, evidence)
+
+    def learn(self, record: Record, spam: bool) -> None:
+        """Catat satu keputusan reviewer. Panggil calibrate() lagi sesudahnya."""
+        self.counts[spam].update(_pieces(record))
+        self.calibration = []
+
+    def calibrate(self, accepted: Iterable[Record], history: Sequence[Record] = ()) -> None:
+        """Atur batas dari merchant asli yang TIDAK dipakai di learn().
+
+        Untuk merchant baru yang serupa, peluang p_value <= a rata-rata tidak lebih dari a.
+        Level "tinggi" (a = 1%) baru bisa tercapai jika datanya minimal 99.
+        Jika score() nanti memakai history, berikan history yang sejenis di sini.
+        """
+        self.calibration = sorted(self.bits(record, history)[0] for record in accepted)
+
+    def save(self, path: str | Path) -> None:
+        state = {
+            "asli": self.counts[False],
+            "spam": self.counts[True],
+            "calibration": [round(v, 3) for v in self.calibration],
+        }
+        Path(path).write_text(json.dumps(state))
+
+    @classmethod
+    def load(cls, path: str | Path, language: LetterModel | None = None) -> "Scorer":
+        state = json.loads(Path(path).read_text())
+        scorer = cls(language)
+        for spam, key in enumerate(("asli", "spam")):
+            scorer.counts[spam].update({int(k): v for k, v in state[key].items()})
+        scorer.calibration = sorted(state["calibration"])
+        return scorer

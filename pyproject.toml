@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nirabal"
+version = "0.1.0"
+description = "Skor data pendaftaran yang tampak dummy atau spam"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+
+[project.urls]
+Repository = "https://github.com/ptkrisnaanggara/nirabal"
+
+[tool.hatch.build.targets.wheel]
+packages = ["nirabal"]
+
+[tool.ruff]
+line-length = 120
