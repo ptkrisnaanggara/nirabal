@@ -56,7 +56,7 @@ from nirabal import History
 
 riwayat = History(kiriman_lama)  # muat sekali saat aplikasi mulai
 hasil = penilai.score(data, riwayat)
-riwayat.add(data)                # setelah dinilai
+riwayat.add(data)  # setelah dinilai
 ```
 
 Kalibrasi harus memakai field dan riwayat yang sejenis: `penilai.calibrate(merchant_diterima, history=riwayat)`. Lonjakan baru dihitung setelah riwayatnya mencakup tiga hari.
