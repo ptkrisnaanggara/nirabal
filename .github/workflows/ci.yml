@@ -48,6 +48,21 @@ jobs:
         with:
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/app:ro" -w /app php:${{ matrix.php }}-cli php php/tests/run.php
+  laravel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: composer create-project --no-interaction --prefer-dist laravel/laravel "$RUNNER_TEMP/app"
+      - name: Pasang nirabal dari repo ini
+        run: |
+          composer config repositories.nirabal path "$GITHUB_WORKSPACE"
+          composer require --no-interaction "ptkrisnaanggara/nirabal:*@dev"
+          cp -r "$GITHUB_WORKSPACE"/contoh/laravel/{app,database,tests} .
+        working-directory: ${{ runner.temp }}/app
+      - run: vendor/bin/pint --test app database tests && php artisan test
+        working-directory: ${{ runner.temp }}/app
   go:
     runs-on: ubuntu-latest
     strategy:

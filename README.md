@@ -2,6 +2,8 @@
 
 **Saring data abal-abal sebelum masuk sistem.** nirabal menilai data pendaftaran yang tampak dummy atau spam, misalnya pengajuan KYC merchant, lalu menjelaskan alasannya. Tersedia untuk Python, JavaScript/TypeScript, PHP, dan Go.
 
+**[Coba demonya di browser](https://ptkrisnaanggara.github.io/nirabal/)**, datanya tidak dikirim ke mana pun.
+
 [![CI](https://github.com/ptkrisnaanggara/nirabal/actions/workflows/ci.yml/badge.svg)](https://github.com/ptkrisnaanggara/nirabal/actions/workflows/ci.yml) ![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-2ea44f) ![Status alfa](https://img.shields.io/badge/status-alfa-orange)
 
 ```console
@@ -68,6 +70,8 @@ echo $hasil->score, $hasil->level;
 ```
 
 Di PHP-FPM, `History` hilang setelah tiap permintaan. Isi ulang dari basis data, cukup dengan kiriman tujuh hari terakhir ditambah kiriman lama yang email, nomor, atau perangkatnya sama.
+
+Memakai Laravel? Lihat [contoh lengkapnya](https://github.com/ptkrisnaanggara/nirabal/tree/main/contoh/laravel): antrean, laporan, dan pelatihan dari keputusan reviewer.
 
 ### Go
 

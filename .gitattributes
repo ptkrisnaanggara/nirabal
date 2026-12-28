@@ -2,12 +2,14 @@
 /.gitattributes export-ignore
 /.github export-ignore
 /.gitignore export-ignore
+/contoh export-ignore
 /go export-ignore
 /js export-ignore
 /nirabal export-ignore
 /php/tests export-ignore
 /pyproject.toml export-ignore
 /scripts export-ignore
+/site export-ignore
 /spec export-ignore
 /tests export-ignore
 /uji export-ignore

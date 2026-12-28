@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nirabal: saring data abal-abal</title>
+<meta name="claude:search" content="Halaman promosi nirabal, library gratis untuk menilai data pendaftaran yang tampak dummy atau spam. Ada formulir merchant yang bisa diubah dan langsung diberi skor beserta alasannya, hasil uji, contoh Laravel, dan cara pasang di Python, JavaScript, PHP, dan Go. Tampilannya map kantor oranye dengan cap ungu.">
+<meta name="description" content="Library gratis untuk menilai data pendaftaran yang tampak dummy atau spam, lengkap dengan alasannya. Untuk Python, JavaScript, PHP, dan Go, dengan contoh Laravel.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="canonical" href="https://ptkrisnaanggara.github.io/nirabal/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="nirabal: saring data abal-abal">
+<meta property="og:description" content="Nilai data pendaftaran yang tampak dummy atau spam, lengkap dengan alasannya. Python, JavaScript, PHP, dan Go.">
+<meta property="og:url" content="https://ptkrisnaanggara.github.io/nirabal/">
+<meta property="og:image" content="https://ptkrisnaanggara.github.io/nirabal/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 7h11l3 4h14v17H2z' fill='%23ff8a3d'/%3E%3Ccircle cx='16' cy='19' r='6' fill='none' stroke='%233a1f9e' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="modulepreload" href="nirabal/data.js">
+<style>
+@font-face{font-family:Schibsted;src:url(schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{color-scheme:light dark;
+  --ink:#201008;--violet:#3a1f9e;--red:#b80f2a;--orange:#ff8a3d;
+  --map:light-dark(#ff8a3d,#4d220b);--on-map:light-dark(#201008,#ffe9dc);--flap:light-dark(#ffa565,#6b3213);
+  --page:light-dark(#fff,#1b100a);--text:light-dark(#201008,#f8ebe3);--rule:light-dark(#20100833,#f8ebe333);--bar:light-dark(#3a1f9e,#a893ff);
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--text);font:17px/1.55 Schibsted,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(40px,6vw,84px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}
+h1{font-size:clamp(34px,4.8vw,52px);font-weight:800;line-height:1.05;letter-spacing:-.025em;max-width:16ch;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1.08;letter-spacing:-.02em;max-width:24ch;text-wrap:balance}
+h3{font-size:20px;line-height:1.25}
+h2+p{margin-top:14px;max-width:64ch}
+a{color:inherit;text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+code,pre{font-family:var(--mono)}
+pre{overflow-x:auto;margin:0}
+
+.top{background:var(--map);color:var(--on-map);padding-top:0}
+nav{display:flex;flex-wrap:wrap;gap:0 24px;align-items:center;padding:14px 0}
+nav b{font-size:23px;font-weight:800;margin-right:auto;letter-spacing:-.03em}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+.lead{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 48px;align-items:end;margin:clamp(16px,2.4vw,36px) 0 clamp(24px,3vw,36px)}
+.lead p{font-size:19px;max-width:48ch}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding-left:12px}
+.tabs button{font:inherit;font-size:16px;min-height:46px;padding:0 18px;border:0;border-radius:8px 8px 0 0;background:#0000;color:inherit;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--on-map)}
+.tabs button[aria-pressed=true]{background:var(--flap);box-shadow:none;font-weight:700}
+.tabs button:hover{background:var(--flap)}
+.folder{background:var(--flap);border-radius:8px;padding:clamp(10px,1.6vw,20px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.6vw,20px);box-shadow:0 12px 0 -5px #20100833}
+.nw{white-space:nowrap}
+.paper{color-scheme:light;display:flex;flex-direction:column;background:#fff;color:var(--ink);padding:clamp(16px,2vw,26px);border-radius:2px}
+.paper h2{font-size:20px;letter-spacing:-.01em;padding-bottom:12px;border-bottom:2px solid var(--ink);max-width:none}
+.row{flex:1 1 48px;max-height:76px;display:grid;grid-template-columns:7.2em minmax(0,1fr);align-items:center;border-bottom:1px solid #20100833}
+.row input{font:16px var(--mono);height:100%;min-height:48px;width:100%;border:0;border-radius:0;background:none;color:var(--violet);padding:0 8px}
+.row input:focus-visible{outline-offset:-3px}
+.check{display:flex;gap:12px;align-items:center;min-height:56px;padding-top:10px;cursor:pointer;line-height:1.35}
+.check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--violet)}
+.stamp{align-self:center;display:grid;justify-items:center;margin:20px 0 22px;padding:10px 26px 12px;border:5px solid;border-radius:12px;outline:2px solid;outline-offset:4px;color:var(--violet);rotate:-5deg}
+.stamp[data-l=tinggi]{color:var(--red)}
+.stamp b{font-size:76px;line-height:.95;font-weight:900;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.stamp span{font-size:21px;font-weight:800;line-height:1.2}
+.why{list-style:none;padding:0;border-top:2px solid var(--ink)}
+.why li{display:grid;grid-template-columns:minmax(0,1fr) 34% 3.4em;gap:0 12px;align-items:center;padding:8px 0;border-bottom:1px solid #20100833;font-size:16px;line-height:1.3}
+.why i{height:16px;background:var(--red);width:calc(var(--w)*1%);min-width:3px}
+.why .ok i{background:none;border:2px solid var(--violet);min-width:8px}
+.why em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.unit{font-size:15px;padding-top:12px;margin-top:auto}
+.note{margin-top:24px;font-size:16px;max-width:80ch}
+
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 64px;margin-top:36px}
+.two h3{padding-bottom:12px;border-bottom:3px solid var(--text)}
+.two dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3.2em;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--rule);line-height:1.3}
+.two dd{display:contents}
+.two dd::before{content:"";height:24px;width:max(calc(var(--v)*1%),3px);background:var(--bar)}
+.two dd b{text-align:right;font-size:20px;font-variant-numeric:tabular-nums}
+
+.violet{background:var(--violet);color:#fff}
+.violet :focus-visible{outline-color:var(--orange)}
+.lara{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px 56px;margin-top:36px;align-items:start}
+.lara ol{padding:0;list-style:none}
+.lara li{border-top:2px solid #ffffff80;padding:14px 0 20px}
+.lara li p{margin-top:4px}
+.code{background:#fff;color:var(--ink);border-radius:4px;padding:18px 20px}
+.code pre{font-size:15px;line-height:1.65}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:4px;font-weight:700;text-decoration:none;background:var(--orange);color:var(--ink);margin-top:20px}
+
+.langs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px;margin-top:36px}
+.langs section{border-top:3px solid var(--text);padding-top:14px}
+.langs h3 span{font-weight:400}
+.get{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--orange);color:var(--ink);padding:4px 4px 4px 14px;margin:14px 0;border-radius:4px}
+.get code{font-size:15px;overflow-wrap:anywhere}
+.get button{flex:none;font:inherit;font-size:16px;min-height:44px;padding:0 16px;border:0;border-radius:3px;background:var(--ink);color:#fff;cursor:pointer}
+.langs pre{font-size:15px;line-height:1.65}
+
+.end{background:var(--map);color:var(--on-map)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px;margin-top:32px}
+.cols h3{border-top:3px solid var(--on-map);padding:14px 0 6px}
+.end .btn{background:var(--ink);color:#fff;margin-top:40px}
+footer{padding:20px max(5vw,16px);font-size:16px}
+footer .in{display:flex;flex-wrap:wrap;gap:0 24px}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:900px){.lead,.two,.lara,.langs,.cols{grid-template-columns:minmax(0,1fr)}.lead{align-items:start}}
+@media(max-width:800px){.folder{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){nav a.opt{display:none}.tabs{padding:0}.tabs button{padding:0 13px}.why li{grid-template-columns:minmax(0,1fr) 26% 3.2em}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="in">
+  <nav aria-label="Utama"><b>nirabal</b><a class="opt" href="#hasil">Hasil uji</a><a class="opt" href="#laravel">Laravel</a><a class="opt" href="#pasang">Pasang</a><a class="opt" href="#batasan">Batasan</a><a href="https://github.com/ptkrisnaanggara/nirabal">GitHub</a></nav>
+  <div class="lead">
+    <h1>Saring data <span class="nw">abal-abal</span> sebelum masuk sistem</h1>
+    <p>nirabal memberi skor pada data pendaftaran yang tampak dummy atau spam, lalu menjelaskan alasannya. Gratis, sumbernya terbuka, dan berjalan di server Anda sendiri.</p>
+  </div>
+  <div class="tabs" id="samples" role="group" aria-label="Contoh data" hidden><button type="button" aria-pressed="true">Data dummy</button><button type="button" aria-pressed="false">Ketikan asal</button><button type="button" aria-pressed="false">Usaha wajar</button><button type="button" aria-pressed="false">Spam rapi</button></div>
+  <div class="folder">
+    <form class="paper" id="form" autocomplete="off">
+      <h2>Pendaftaran merchant</h2>
+      <div class="row"><label for="company">Nama usaha</label><input id="company" value="PT Probe Merchant" maxlength="120" spellcheck="false"></div>
+      <div class="row"><label for="nib">NIB</label><input id="nib" value="1234567890123" maxlength="40" inputmode="numeric"></div>
+      <div class="row"><label for="npwp">NPWP</label><input id="npwp" value="1234567890123456" maxlength="40" inputmode="numeric"></div>
+      <div class="row"><label for="email">Email</label><input id="email" value="t.e.s.probe@gmail.com" maxlength="120" spellcheck="false" autocapitalize="none"></div>
+      <div class="row"><label for="phone">Nomor HP</label><input id="phone" value="081234567890" maxlength="40" inputmode="tel"></div>
+      <label class="check"><input type="checkbox" id="device"> Perangkat ini sudah mendaftarkan 4 usaha lain</label>
+    </form>
+    <section class="paper verdict" aria-label="Hasil penilaian">
+      <h2>Catatan pemeriksa</h2>
+      <div class="stamp" id="stamp" data-l="tinggi" role="status"><b id="score">100</b><span id="level">Risiko tinggi</span></div>
+      <ul class="why" id="why">
+        <li>NIB: angkanya berpola, bukan acak<i style="--w:100"></i><em>+20,0</em></li>
+        <li>NPWP: angkanya berpola, bukan acak<i style="--w:100"></i><em>+20,0</em></li>
+        <li>Nama memakai kata uji coba<i style="--w:35"></i><em>+7,0</em></li>
+        <li>Nomor HP berpola<i style="--w:20"></i><em>+4,0</em></li>
+        <li>Titik Gmail tidak wajar<i style="--w:10"></i><em>+2,0</em></li>
+        <li class="ok">Nama wajar<i style="--w:3"></i><em>−0,5</em></li>
+      </ul>
+      <p class="unit">Satuannya bit. Tiap tambahan 1 bit melipatduakan rasio peluang spam terhadap asli.</p>
+    </section>
+  </div>
+  <p class="note">Coba ubah isinya. Demo ini memakai kode nirabal yang asli di browser Anda, dan datanya tidak dikirim ke mana pun. Semua contoh di sini buatan.</p>
+</div></header>
+
+<main>
+<section class="band" id="hasil"><div class="in">
+  <h2>Yang tertangkap, dan yang masih lolos</h2>
+  <p>Diuji dengan 365 nama perusahaan Indonesia asli yang belum pernah dilihat model. Data spamnya buatan, jadi angka ini belum menggambarkan akurasi di produksi.</p>
+  <div class="two">
+    <section><h3>Dari isi data saja</h3><dl>
+      <div><dt>Hanya NIB yang malas</dt><dd style="--v:100"><b>100%</b></dd></div>
+      <div><dt>Nama ketikan asal, nomor acak</dt><dd style="--v:97"><b>97%</b></dd></div>
+      <div><dt>Spam rapi</dt><dd style="--v:0"><b>0%</b></dd></div>
+      <div><dt>Perusahaan asli salah tuduh</dt><dd style="--v:2"><b>2%</b></dd></div>
+    </dl><p class="note">Batas salah tuduh yang dipasang: 1%.</p></section>
+    <section><h3>Spam rapi, dilihat dari cara mengirimnya</h3><dl>
+      <div><dt>Lewat skrip</dt><dd style="--v:100"><b>100%</b></dd></div>
+      <div><dt>Satu perangkat</dt><dd style="--v:95"><b>95%</b></dd></div>
+      <div><dt>Satu IP</dt><dd style="--v:92"><b>92%</b></dd></div>
+      <div><dt>Semua diganti, dalam satu jam</dt><dd style="--v:68"><b>68%</b></dd></div>
+      <div><dt>Semua diganti, disebar tiga hari</dt><dd style="--v:1"><b>1%</b></dd></div>
+    </dl><p class="note">Gelombang 20 kiriman, dengan batas salah tuduh 5%.</p></section>
+  </div>
+</div></section>
+
+<section class="band violet" id="laravel"><div class="in">
+  <h2>Siap dicoba di Laravel, tanpa mengganggu pendaftaran</h2>
+  <p>Contoh integrasinya mencatat skor lewat antrean. Keputusan tetap di tangan reviewer Anda.</p>
+  <div class="lara">
+    <ol>
+      <li><h3>Catat dulu</h3><p>Setiap pendaftaran dinilai setelah tersimpan. Statusnya tidak diubah.</p></li>
+      <li><h3>Bandingkan</h3><p><code>nirabal:report</code> menunjukkan berapa yang salah tuduh dan berapa yang lolos.</p></li>
+      <li><h3>Latih</h3><p><code>nirabal:train</code> belajar dari keputusan reviewer dan mengatur batasnya.</p></li>
+    </ol>
+    <div><div class="code"><pre tabindex="0">public function handle(SpamScorer $scorer): void
+{
+    $result = $scorer->score($this->application->id);
+
+    $this->application->forceFill([
+        'spam_score' => $result->score,
+        'spam_level' => $result->level,
+        'spam_evidence' => $result->evidence,
+    ])->save();
+}</pre></div>
+    <a class="btn" href="https://github.com/ptkrisnaanggara/nirabal/tree/main/contoh/laravel">Lihat contoh Laravel</a></div>
+  </div>
+</div></section>
+
+<section class="band" id="pasang"><div class="in">
+  <h2>Pasang di bahasa yang Anda pakai</h2>
+  <p>Keempat versi diuji dengan kasus yang sama dan tidak punya dependensi. Model yang dilatih di satu bahasa bisa dipakai di bahasa lain.</p>
+  <div class="langs">
+    <section><h3>Python <span>3.10+</span></h3><div class="get"><code>pip install nirabal</code><button type="button">Salin</button></div>
+<pre tabindex="0">from nirabal import Scorer
+
+data = {"company": "PT Probe Merchant"}
+Scorer().score(data).score</pre></section>
+    <section><h3>JavaScript dan TypeScript <span>Node.js 20+</span></h3><div class="get"><code>npm install nirabal</code><button type="button">Salin</button></div>
+<pre tabindex="0">import { Scorer } from 'nirabal';
+
+const data = { company: 'PT Probe Merchant' };
+new Scorer().score(data).score;</pre></section>
+    <section><h3>PHP <span>8.1+</span></h3><div class="get"><code>composer require ptkrisnaanggara/nirabal</code><button type="button">Salin</button></div>
+<pre tabindex="0">use Nirabal\Scorer;
+
+$data = ['company' => 'PT Probe Merchant'];
+(new Scorer)->score($data)->score;</pre></section>
+    <section><h3>Go <span>1.21+</span></h3><div class="get"><code>go get github.com/ptkrisnaanggara/nirabal/go</code><button type="button">Salin</button></div>
+<pre tabindex="0">var penilai nirabal.Scorer
+
+data := nirabal.Record{"company": "PT Probe Merchant"}
+penilai.Score(data, nil).Score</pre></section>
+  </div>
+</div></section>
+</main>
+
+<section class="band end" id="batasan"><div class="in">
+  <h2>Pakai untuk mengurutkan tinjauan, bukan menolak otomatis</h2>
+  <div class="cols">
+    <div><h3>Masih alfa</h3><p>Akurasinya belum diukur pada data pendaftaran asli. Uji dulu dengan keputusan reviewer Anda.</p></div>
+    <div><h3>Spam yang sabar bisa lolos</h3><p>Data rapi yang dikirim pelan-pelan dari IP dan perangkat berbeda perlu OTP, dokumen, atau cek NIB ke OSS.</p></div>
+    <div><h3>Riwayat memuat data pribadi</h3><p>IP dan ID perangkat membantu penilaian, tetapi perlu disebut di kebijakan privasi dan dihapus berkala.</p></div>
+  </div>
+  <a class="btn" href="https://github.com/ptkrisnaanggara/nirabal">Buka di GitHub</a>
+</div></section>
+<footer><div class="in"><span style="margin-right:auto;align-self:center">nirabal, lisensi MIT</span><a href="https://ptkrisnaanggara.github.io/nirnama/">nirnama, untuk menyamarkan data pribadi</a><a href="https://github.com/ptkrisnaanggara/nirabal/issues">Laporkan masalah</a></div></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
